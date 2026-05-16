@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Loan System — Dashboard</title>
+  <style>
+    :root{
+      --bg: #f6f8fb;
+      --card: #fff;
+      --accent: #2563eb;
+      --muted: #6b7280;
+      --danger: #ef4444;
+      --sidebar:#ffffff;
+    }
+    html,body{ height:100%; margin:0; font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial; background:var(--bg); color:#0f172a; }
+
+    /* layout */
+    .app {
+      display:grid;
+      grid-template-columns: 240px 1fr;
+      gap:18px;
+      max-width:1200px;
+      margin:20px auto;
+      padding:0 18px 60px;
+      align-items:start;
+    }
+
+    /* sidebar */
+    .sidebar {
+      background:var(--sidebar);
+      border-radius:12px;
+      padding:14px;
+      box-shadow:0 8px 30px rgba(16,24,40,0.06);
+      height:calc(100vh - 60px);
+      position:sticky;
+      top:20px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      min-height:300px;
+    }
+    .brand { font-weight:700; color:var(--accent); font-size:18px; margin-bottom:6px; }
+    .nav { display:flex; flex-direction:column; gap:6px; margin-top:6px; }
+    .nav button {
+      background:transparent;
+      border:none;
+      text-align:left;
+      padding:10px 12px;
+      border-radius:8px;
+      font-weight:600;
+      cursor:pointer;
+      color:#0f172a;
+    }
+    .nav button:hover { background:linear-gradient(90deg,#eef2ff,#fbfdff); color:var(--accent); }
+    .nav button.active { background:var(--accent); color:#fff; box-shadow: inset 0 -2px 0 rgba(0,0,0,0.04); }
+
+    .sidebar .section-title { font-size:13px; color:var(--muted); margin-top:8px; }
+
+    /* main content */
+    .main {
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+    .card{ background:var(--card); padding:16px; border-radius:10px; box-shadow:0 8px 24px rgba(16,24,40,0.06); }
+    h1{ margin:0 0 6px; }
+    .muted{ color:var(--muted); }
+
+    /* small screens */
+    @media (max-width:900px){
+      .app { grid-template-columns: 1fr; padding:12px; }
+      .sidebar { position:relative; height:auto; display:flex; flex-direction:row; gap:8px; overflow:auto; padding:8px; }
+      .nav { flex-direction:row; gap:8px; }
+      .nav button{ white-space:nowrap; }
+    }
+
+    /* utility */
+    .small { font-size:13px; color:var(--muted); }
+    .logout-btn { padding:8px 12px; border-radius:8px; border:none; background:var(--danger); color:white; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Sidebar -->
+    <aside class="sidebar" aria-label="Navigation">
+      <div class="brand">LoanSys</div>
+      <div class="small">Customer dashboard</div>
+
+      <nav class="nav" role="navigation" aria-label="Customer sections">
+        <button id="nav-dashboard" class="active" data-href="/dashboard.html">Dashboard</button>
+        <button id="nav-emi" data-href="/emi.html">💳 EMI Pending</button>
+        <button id="nav-apply" data-href="/apply.html">📝 Loan Application</button>
+        <button id="nav-support" data-href="/support.html">📞 Customer Service</button>
+      </nav>
+
+      <div style="margin-top:auto;">
+        <div class="section-title">Account</div>
+        <div id="sidebarUser" class="small" style="margin-top:6px;">Loading user...</div>
+        <div style="margin-top:12px;">
+          <button class="logout-btn" id="logoutSidebar">Logout</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main" id="mainContent">
+      <!-- top card -->
+      <div class="card">
+        <h1 id="greet">Dashboard</h1>
+        <div id="sub" class="muted">Loading...</div>
+      </div>
+
+      <div class="card">
+        <h3>Overview</h3>
+        <ul>
+          <li>Total active loans: <strong id="totalActive">—</strong></li>
+          <li>Next EMI due: <strong id="nextEmi">—</strong></li>
+          <li>Amount due this month: <strong id="amountDue">—</strong></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>Recent Applications</h3>
+        <div id="apps">—</div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // Nav behavior
+    const navButtons = document.querySelectorAll('.nav button');
+    navButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        // if dashboard, reload same file; otherwise navigate to page placeholders
+        const href = btn.dataset.href;
+        // highlight active
+        navButtons.forEach(b => b.classList.toggle('active', b === btn));
+        // navigate
+        window.location.href = href;
+      });
+    });
+
+    // Sidebar logout
+    document.getElementById('logoutSidebar').addEventListener('click', logout);
+
+    // Boot logic (keeps your previous behavior)
+    async function boot() {
+      const uid = localStorage.getItem('lms_userId');
+      if (!uid) { window.location.href = '/login.html'; return; }
+
+      try {
+        const res = await fetch('/api/user/dashboard/' + encodeURIComponent(uid));
+        if (!res.ok) { localStorage.removeItem('lms_userId'); localStorage.removeItem('lms_user'); window.location.href = '/login.html'; return; }
+        const data = await res.json();
+
+        const user = data.user || (data.user === undefined && data.fullName ? data : null);
+        if (user && user.fullName) {
+          document.getElementById('greet').textContent = `Welcome, ${user.fullName.split(' ')[0]}`;
+          document.getElementById('sub').textContent = user.email || user.mobile || '';
+          // also show in sidebar
+          document.getElementById('sidebarUser').textContent = `${user.fullName} • ${user.email || user.mobile || ''}`;
+        } else if (user && user.name) {
+          document.getElementById('greet').textContent = `Welcome, ${user.name}`;
+          document.getElementById('sidebarUser').textContent = `${user.name}`;
+        } else {
+          document.getElementById('sidebarUser').textContent = 'Customer';
+        }
+
+        document.getElementById('totalActive').textContent = data.totalActiveLoans ?? '0';
+        document.getElementById('nextEmi').textContent = data.nextEmiDueDate ?? '—';
+        document.getElementById('amountDue').textContent = (data.amountDueThisMonth != null) ? `₹ ${data.amountDueThisMonth}` : '—';
+
+        const apps = data.recentApplications || [];
+        if (apps.length === 0) document.getElementById('apps').textContent = 'No recent applications.';
+        else {
+          const container = document.getElementById('apps');
+          container.innerHTML = '';
+          apps.forEach(a => {
+            const d = document.createElement('div');
+            d.textContent = `${a.applicationId || a.id || '-'} — ${a.status || a.state || 'N/A'} (${a.appliedOn || ''})`;
+            container.appendChild(d);
+          });
+        }
+      } catch (err) {
+        console.error(err);
+        window.location.href = '/login.html';
+      }
+    }
+
+    function logout(){
+      localStorage.removeItem('lms_userId'); localStorage.removeItem('lms_user'); localStorage.removeItem('lms_token');
+      window.location.href = '/login.html';
+    }
+
+    boot();
+  </script>
+</body>
+</html>

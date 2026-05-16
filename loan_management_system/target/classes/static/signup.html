@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Loan System — Signup</title>
+  <style>
+    :root{ --bg:#f4f7fb; --card:#fff; --accent:#2563eb; --muted:#6b7280; --danger:#dc2626; }
+    body{ margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,#eef2ff 0%,var(--bg) 100%); padding:24px; font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial; }
+    .card{ width:100%; max-width:920px; background:var(--card); border-radius:12px; box-shadow:0 8px 30px rgba(16,24,40,0.08); padding:24px; }
+    h1{ margin:0 0 8px; font-size:20px; }
+    .lead{ margin:0 0 20px; color:var(--muted); font-size:14px; }
+    form{ display:grid; grid-template-columns: repeat(2, 1fr); gap:14px 18px; }
+    .full{ grid-column:1 / -1; }
+    label{ display:block; font-size:13px; margin-bottom:6px; color:#111827; }
+    input, select, textarea { width:100%; padding:10px 12px; border:1px solid #e6e9ef; border-radius:8px; font-size:14px; box-sizing:border-box; }
+    textarea{ min-height:80px; }
+    .muted{ color:var(--muted); font-size:13px; }
+    .error{ color:var(--danger); font-size:12px; margin-top:6px; display:none; }
+    .show{ display:block; }
+    .actions{ grid-column:1 / -1; display:flex; gap:10px; justify-content:flex-end; align-items:center; margin-top:6px; }
+    button{ background:var(--accent); color:white; border:none; padding:10px 16px; border-radius:8px; cursor:pointer; font-weight:600; }
+    button[disabled]{ opacity:.6; cursor:not-allowed; }
+    @media (max-width:800px){ form{ grid-template-columns: 1fr; } .actions{ justify-content:stretch; } }
+  </style>
+</head>
+<body>
+  <div class="card" role="main">
+    <h1>Create your account</h1>
+    <p class="lead">Enter personal & financial details. Password required for login.</p>
+
+    <form id="signupForm" novalidate>
+      <div>
+        <label for="fullName">Full name *</label>
+        <input id="fullName" name="fullName" type="text" required />
+        <div class="error" id="errFullName">Please enter name.</div>
+      </div>
+
+      <div>
+        <label for="dob">Date of birth *</label>
+        <input id="dob" name="dob" type="date" required />
+        <div class="error" id="errDob">Please enter a valid DOB.</div>
+      </div>
+
+      <div>
+        <label for="age">Age *</label>
+        <input id="age" name="age" type="number" min="18" max="120" required />
+        <div class="error" id="errAge">Enter valid age (≥18).</div>
+      </div>
+
+      <div>
+        <label for="gender">Gender *</label>
+        <select id="gender" name="gender" required>
+          <option value="">Select</option><option>Male</option><option>Female</option><option>Other</option>
+        </select>
+        <div class="error" id="errGender">Select gender.</div>
+      </div>
+
+      <div>
+        <label for="mobile">Mobile number *</label>
+        <input id="mobile" name="mobile" type="text" inputmode="numeric" maxlength="10" placeholder="10 digits" required />
+        <div class="error" id="errMobile">Enter valid 10-digit mobile number.</div>
+      </div>
+
+      <div>
+        <label for="email">Email address *</label>
+        <input id="email" name="email" type="email" required />
+        <div class="error" id="errEmail">Enter a valid email.</div>
+      </div>
+
+      <div class="full">
+        <label for="password">Password *</label>
+        <input id="password" name="password" type="password" minlength="6" required />
+        <div class="error" id="errPasswordSignup">Password (min 6 chars) required.</div>
+      </div>
+
+      <div class="full">
+        <label for="resAddress">Residential address *</label>
+        <textarea id="resAddress" name="resAddress" required></textarea>
+        <div class="error" id="errAddress">Enter residential address.</div>
+      </div>
+
+      <div>
+        <label for="aadhaar">Aadhaar number *</label>
+        <input id="aadhaar" name="aadhaar" type="text" maxlength="12" placeholder="12 digits" required />
+        <div class="error" id="errAadhaar">Aadhaar must be 12 digits.</div>
+      </div>
+
+      <div>
+        <label for="pan">PAN number *</label>
+        <input id="pan" name="pan" type="text" maxlength="10" placeholder="ABCDE1234F" required />
+        <div class="error" id="errPan">PAN format invalid.</div>
+      </div>
+
+      <div>
+        <label for="bankAcc">Bank account number *</label>
+        <input id="bankAcc" name="bankAcc" type="text" required />
+        <div class="error" id="errBankAcc">Enter bank account number.</div>
+      </div>
+
+      <div>
+        <label for="ifsc">IFSC / Bank code *</label>
+        <input id="ifsc" name="ifsc" type="text" maxlength="11" placeholder="e.g. HDFC0000123" required />
+        <div class="error" id="errIfsc">Enter valid IFSC.</div>
+      </div>
+
+      <div class="full inline actions">
+        <div class="muted" style="margin-right:auto;">By creating an account you agree to our terms.</div>
+        <div>
+          <button type="submit" id="submitBtn">Sign up</button>
+        </div>
+      </div>
+    </form>
+
+    <div id="serverMsg" class="muted" style="margin-top:12px;"></div>
+    <div style="margin-top:14px; font-size:14px;" class="muted">Already have an account? <a href="login.html" style="color:var(--accent)">Sign in</a></div>
+  </div>
+
+  <script>
+    // Basic regexes
+    const mobileRegex = /^[6-9][0-9]{9}$/;
+    const panRegex = /^[A-Z]{5}[0-9]{4}[A-Z]$/i;
+    const aadhaarRegex = /^[0-9]{12}$/;
+    const ifscRegex = /^[A-Za-z]{4}0[A-Z0-9]{6}$/i;
+
+    const form = document.getElementById('signupForm');
+    const serverMsg = document.getElementById('serverMsg');
+    const submitBtn = document.getElementById('submitBtn');
+
+    function showErr(id, msg){ const el = document.getElementById(id); el.textContent = msg; el.classList.add('show'); }
+    function hideErr(id){ const el = document.getElementById(id); el.classList.remove('show'); }
+
+    function validateForm(data){
+      let ok = true;
+      if (!data.fullName || data.fullName.trim().length < 2) { showErr('errFullName','Please enter name.'); ok=false;} else hideErr('errFullName');
+      if (!data.dob) { showErr('errDob','Enter DOB.'); ok=false;} else hideErr('errDob');
+      const age = Number(data.age); if (!age || age < 18) { showErr('errAge','Age must be >=18'); ok=false;} else hideErr('errAge');
+      if (!data.gender) { showErr('errGender','Select gender'); ok=false;} else hideErr('errGender');
+      if (!mobileRegex.test(data.mobile||'')) { showErr('errMobile','Enter valid 10-digit mobile'); ok=false;} else hideErr('errMobile');
+      if (!/\S+@\S+\.\S+/.test(data.email||'')) { showErr('errEmail','Enter valid email'); ok=false;} else hideErr('errEmail');
+      if (!data.password || data.password.length < 6) { showErr('errPasswordSignup','Password min 6 chars'); ok=false;} else hideErr('errPasswordSignup');
+      if (!data.resAddress || data.resAddress.trim().length < 6) { showErr('errAddress','Enter address'); ok=false;} else hideErr('errAddress');
+      if (!aadhaarRegex.test(data.aadhaar||'')) { showErr('errAadhaar','Aadhaar 12 digits'); ok=false;} else hideErr('errAadhaar');
+      if (!panRegex.test(data.pan||'')) { showErr('errPan','PAN invalid'); ok=false;} else hideErr('errPan');
+      if (!data.bankAcc || data.bankAcc.trim().length < 6) { showErr('errBankAcc','Enter bank account'); ok=false;} else hideErr('errBankAcc');
+      if (!ifscRegex.test(data.ifsc||'')) { showErr('errIfsc','IFSC invalid'); ok=false;} else hideErr('errIfsc');
+      return ok;
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      serverMsg.textContent = '';
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting...';
+
+      const formData = Object.fromEntries(new FormData(form).entries());
+      // normalize
+      formData.pan = (formData.pan||'').toUpperCase().trim();
+      formData.mobile = (formData.mobile||'').replace(/\s+/g,'');
+      formData.aadhaar = (formData.aadhaar||'').replace(/\s+/g,'');
+
+      if (!validateForm(formData)) { submitBtn.disabled = false; submitBtn.textContent = 'Sign up'; return; }
+
+      // payload for backend
+      const payload = {
+        fullName: formData.fullName,
+        dob: formData.dob,
+        age: Number(formData.age),
+        gender: formData.gender,
+        mobile: formData.mobile,
+        email: formData.email,
+        password: formData.password, // required for login later
+        residentialAddress: formData.resAddress,
+        aadhaar: formData.aadhaar,
+        pan: formData.pan,
+        bankAccount: formData.bankAcc,
+        bankIfsc: formData.ifsc
+      };
+
+      try {
+        // create user
+        const res = await fetch('/api/user/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(()=>null);
+          serverMsg.style.color = 'var(--danger)';
+          serverMsg.textContent = err && err.message ? `Error: ${err.message}` : 'Signup failed.';
+          submitBtn.disabled = false; submitBtn.textContent = 'Sign up';
+          return;
+        }
+
+        // auto-login
+        const loginRes = await fetch('/api/user/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: payload.email, mobile: payload.mobile, password: payload.password })
+        });
+
+        if (!loginRes.ok) {
+          serverMsg.style.color = 'var(--muted)';
+          serverMsg.textContent = 'Signup successful. Please login.';
+          window.location.href = '/login.html';
+          return;
+        }
+
+        const user = await loginRes.json();
+        if (user && (user.id || user.userId)) {
+          const uid = user.id || user.userId;
+          localStorage.setItem('lms_userId', String(uid));
+          localStorage.setItem('lms_user', JSON.stringify(user));
+          window.location.href = '/dashboard.html';
+          return;
+        }
+
+        serverMsg.style.color = 'green';
+        serverMsg.textContent = 'Signup successful. Please login.';
+        window.location.href = '/login.html';
+
+      } catch (err) {
+        console.error(err);
+        serverMsg.style.color = 'var(--danger)';
+        serverMsg.textContent = 'Network error — try again.';
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Sign up';
+      }
+    });
+  </script>
+</body>
+</html>

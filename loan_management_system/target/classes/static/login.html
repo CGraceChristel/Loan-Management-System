@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Loan System — Login</title>
+  <style>
+    :root{ --bg:#f4f7fb; --card:#fff; --accent:#2563eb; --muted:#6b7280; --danger:#dc2626; }
+    body{ margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,#eef2ff 0%,var(--bg) 100%); padding:20px; font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial; }
+    .card{ width:100%; max-width:480px; background:var(--card); border-radius:12px; box-shadow:0 8px 30px rgba(16,24,40,0.08); padding:24px; }
+    label{ display:block; margin-top:10px; font-size:13px; color:#111827; }
+    input, button { width:100%; padding:10px 12px; border-radius:8px; box-sizing:border-box; }
+    input { border:1px solid #e6e9ef; margin-top:6px; }
+    .muted{ color:var(--muted); font-size:13px; }
+    .error{ color:var(--danger); font-size:13px; margin-top:8px; display:none; }
+    .show{ display:block; }
+    .actions{ margin-top:18px; display:flex; gap:10px; align-items:center; }
+    button.primary{ background:var(--accent); color:white; border:none; padding:10px 14px; border-radius:8px; cursor:pointer; font-weight:600; }
+    button.ghost{ background:transparent; border:1px solid #e6e9ef; padding:10px 14px; border-radius:8px; cursor:pointer; }
+    a.link{ color:var(--accent); text-decoration:none; font-weight:600; }
+  </style>
+</head>
+<body>
+  <div class="card" role="main">
+    <h1>Welcome back</h1>
+    <p class="lead muted">Log in to access your loan dashboard.</p>
+
+    <form id="loginForm" novalidate>
+      <label for="identifier">Email or Mobile *</label>
+      <input id="identifier" name="identifier" type="text" autocomplete="username" placeholder="email@example.com or 9876543210" required />
+      <div class="error" id="errIdentifier">Enter a valid email or 10-digit mobile number.</div>
+
+      <label for="password">Password *</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required />
+      <div class="error" id="errPassword">Enter your password (min 6 characters).</div>
+
+      <div class="row" style="display:flex;justify-content:space-between;margin-top:8px;">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);">
+          <input id="remember" type="checkbox" /> Remember me</label>
+      </div>
+
+      <div class="actions">
+        <button class="primary" type="submit" id="submitBtn">Log in</button>
+		<button class="ghost" type="button" id="AdminBtn">Login as Admin</button>
+      </div>
+
+      <div id="serverMsg" class="muted" style="margin-top:12px;"></div>
+    </form>
+
+    <div style="margin-top:14px; font-size:14px;" class="muted">
+      New here? <a href="signup.html" class="link">Create an account</a>
+    </div>
+  </div>
+
+  <script>
+    const emailRegex = /\S+@\S+\.\S+/;
+    const mobileRegex = /^[6-9][0-9]{9}$/;
+    const minPasswordLength = 6;
+
+    const form = document.getElementById('loginForm');
+    const identifierEl = document.getElementById('identifier');
+    const passwordEl = document.getElementById('password');
+    const rememberEl = document.getElementById('remember');
+    const submitBtn = document.getElementById('submitBtn');
+    const otpBtn = document.getElementById('otpBtn');
+    const serverMsg = document.getElementById('serverMsg');
+    const errIdentifier = document.getElementById('errIdentifier');
+    const errPassword = document.getElementById('errPassword');
+
+    function showErr(el, msg){ el.textContent = msg; el.classList.add('show'); }
+    function hideErr(el){ el.classList.remove('show'); }
+
+    function validate(){
+      let ok=true;
+      const idv = identifierEl.value.trim();
+      const pwd = passwordEl.value;
+      const isEmail = emailRegex.test(idv);
+      const isMobile = mobileRegex.test(idv);
+      if (!isEmail && !isMobile) { showErr(errIdentifier,'Enter a valid email or 10-digit mobile number.'); ok=false; } else hideErr(errIdentifier);
+      if (!pwd || pwd.length < minPasswordLength) { showErr(errPassword,`Password must be at least ${minPasswordLength} characters.`); ok=false; } else hideErr(errPassword);
+      return ok;
+    }
+
+    // prefill identifier if redirected from signup? (e.g. /login.html?email=...)
+    (function prefill() {
+      const p = new URLSearchParams(window.location.search);
+      const e = p.get('email');
+      if (e) identifierEl.value = e;
+    })();
+
+    form.addEventListener('submit', async function(e){
+      e.preventDefault();
+      serverMsg.textContent = '';
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Logging in...';
+
+      if (!validate()) { submitBtn.disabled = false; submitBtn.textContent = 'Log in'; return; }
+
+      const identifier = identifierEl.value.trim();
+      const payload = { identifier: identifier, password: passwordEl.value, identifierType: emailRegex.test(identifier) ? 'EMAIL' : 'MOBILE', remember: rememberEl.checked };
+
+      try {
+        const res = await fetch('/api/user/login', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ email: emailRegex.test(identifier) ? identifier : null, mobile: mobileRegex.test(identifier) ? identifier : null, password: payload.password })
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+
+          // If backend returns user object
+          if (data && (data.id || data.userId)) {
+            const uid = data.id || data.userId;
+            localStorage.setItem('lms_userId', String(uid));
+            localStorage.setItem('lms_user', JSON.stringify(data));
+            serverMsg.style.color = 'green';
+            serverMsg.textContent = 'Login successful — redirecting to dashboard...';
+            location.href = '/dashboard.html';
+            return;
+          }
+
+          // If backend returns token style later
+          if (data && data.token) {
+            if (payload.remember) localStorage.setItem('lms_token', data.token); else sessionStorage.setItem('lms_token', data.token);
+            if (data.user) localStorage.setItem('lms_user', JSON.stringify(data.user));
+            if (data.userId) localStorage.setItem('lms_userId', String(data.userId));
+            serverMsg.style.color = 'green';
+            serverMsg.textContent = 'Login successful — redirecting to dashboard...';
+            location.href = '/dashboard.html';
+            return;
+          }
+
+          serverMsg.style.color = 'var(--danger)';
+          serverMsg.textContent = 'Invalid response from server.';
+        } else {
+          const err = await res.json().catch(()=>null);
+          serverMsg.style.color = 'var(--danger)';
+          serverMsg.textContent = err && err.message ? `Error: ${err.message}` : 'Invalid credentials.';
+        }
+
+      } catch (err) {
+        console.error(err);
+        serverMsg.style.color = 'var(--danger)';
+        serverMsg.textContent = 'Network error — could not reach server.';
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Log in';
+      }
+    });
+	document.getElementById("AdminBtn").addEventListener("click", function (e) {
+	    e.preventDefault(); // stop form from submitting
+	    window.location.href = "/employee_login.html";
+	});
+
+  </script>
+</body>
+</html>

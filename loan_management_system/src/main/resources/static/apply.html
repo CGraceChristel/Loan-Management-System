@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Loan Application</title>
+  <style>
+    body{ font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial; margin:0; background:#f6f8fb; color:#0f172a; }
+    .wrap{ max-width:1200px; margin:24px auto; padding:18px; }
+    .grid { display:grid; grid-template-columns: repeat(3, 1fr); gap:18px; }
+    .card { background:#fff; padding:16px; border-radius:12px; box-shadow:0 8px 24px rgba(16,24,40,0.06); display:flex; flex-direction:column; min-height:200px; }
+    .plan-name { font-weight:700; font-size:18px; margin-bottom:6px; }
+    .meta { color:#6b7280; font-size:14px; margin-bottom:8px; }
+    .spacer { flex:1; }
+    .apply-btn { background:#2563eb; color:#fff; border:none; padding:8px 12px; border-radius:8px; cursor:pointer; width:100%; }
+    .small { font-size:13px; color:#6b7280; }
+    label{ display:block; font-size:13px; margin-bottom:6px; color:#111827; }
+    input[type="number"] { width:100%; padding:8px; border-radius:8px; border:1px solid #e6e9ef; box-sizing:border-box; margin-bottom:8px;}
+    @media (max-width:1000px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width:640px) { .grid { grid-template-columns: 1fr; } }
+    .note { margin-top:12px; color:#6b7280; font-size:13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a href="/dashboard.html" style="display:inline-block;margin-bottom:12px;color:#2563eb;">← Back to Dashboard</a>
+    <h1>Available Loan Plans</h1>
+    <p class="small">Choose a plan and apply — applications go to bankers for approval.</p>
+
+    <div id="plansGrid" class="grid">
+      <!-- cards injected here -->
+    </div>
+
+    <div id="msg" class="note"></div>
+  </div>
+
+  <script>
+    async function loadPlans() {
+      const res = await fetch('/api/loan/plans');
+      if (!res.ok) { document.getElementById('plansGrid').innerHTML = '<div>Error loading plans</div>'; return; }
+      const plans = await res.json();
+      const grid = document.getElementById('plansGrid');
+      grid.innerHTML = '';
+      plans.forEach(pl => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="plan-name">${escapeHtml(pl.name)}</div>
+          <div class="meta">Interest: ${pl.interestRate ?? '–'}% • Max amount: ₹ ${pl.maxAmount ?? '–'} • Min tenure: ${pl.minTenureMonths ?? '–'} months</div>
+
+          <div>
+            <label>Apply amount (₹)</label>
+            <input type="number" class="apply-amount" min="1000" step="1000" placeholder="e.g. 50000" />
+            <label>Tenure (months)</label>
+            <input type="number" class="apply-tenure" min="${pl.minTenureMonths ?? 1}" step="1" placeholder="${pl.minTenureMonths ?? 12}" />
+          </div>
+
+          <div class="spacer"></div>
+
+          <button class="apply-btn">Apply</button>
+        `;
+        // attach apply handler
+        const btn = card.querySelector('.apply-btn');
+        btn.addEventListener('click', async () => applyForPlan(pl.id, card));
+        grid.appendChild(card);
+      });
+    }
+
+    function escapeHtml(s) {
+      if (!s) return '';
+      return String(s)
+        .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+        .replaceAll('"','&quot;').replaceAll("'",'&#039;');
+    }
+
+    async function applyForPlan(planId, card) {
+      const uid = localStorage.getItem('lms_userId');
+      if (!uid) { window.location.href = '/login.html'; return; }
+
+      const amountEl = card.querySelector('.apply-amount');
+      const tenureEl = card.querySelector('.apply-tenure');
+      const amount = Number(amountEl.value || 0);
+      const tenure = Number(tenureEl.value || 0);
+
+      if (!amount || amount <= 0) {
+        showMsg('Please enter a valid amount for your application', true);
+        return;
+      }
+
+      // Optional: disable button while submitting
+      const btn = card.querySelector('.apply-btn');
+      btn.disabled = true;
+      btn.textContent = 'Submitting...';
+
+      try {
+        const res = await fetch('/api/loan/apply', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ userId: Number(uid), planId: planId, amount: amount, tenureMonths: tenure || null })
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(()=>null);
+          showMsg(err && err.message ? err.message : 'Application failed', true);
+          btn.disabled = false;
+          btn.textContent = 'Apply';
+          return;
+        }
+
+        const data = await res.json();
+        showMsg('Application submitted successfully — redirecting to dashboard...', false);
+        // short delay then redirect so dashboard shows the new pending application
+        setTimeout(()=> window.location.href = '/dashboard.html', 900);
+      } catch (e) {
+        console.error(e);
+        showMsg('Network error — could not submit application', true);
+        btn.disabled = false;
+        btn.textContent = 'Apply';
+      }
+    }
+
+    function showMsg(msg, isError) {
+      const el = document.getElementById('msg');
+      el.style.color = isError ? '#b91c1c' : '#15803d';
+      el.textContent = msg;
+    }
+
+    loadPlans();
+  </script>
+</body>
+</html>

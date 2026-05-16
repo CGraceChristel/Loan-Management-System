@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Bank Portal — Employee Login</title>
+  <style>
+    :root{
+      --bg:#f4f7fb; --card:#ffffff; --accent:#0f66ff; --muted:#6b7280; --danger:#ef4444;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+    }
+    body{ margin:0; min-height:100vh; display:grid; place-items:center; background:linear-gradient(180deg,#eef2ff 0%,var(--bg) 100%); padding:20px; }
+    .card{ width:100%; max-width:420px; background:var(--card); border-radius:12px; box-shadow:0 10px 30px rgba(16,24,40,0.08); padding:24px; }
+    h1{ margin:0 0 6px; font-size:20px; color:#0f172a; }
+    p.lead{ margin:0 0 18px; color:var(--muted); font-size:14px; }
+    label{ display:block; margin-top:10px; font-size:13px; color:#111827; }
+    input { width:100%; padding:10px 12px; margin-top:6px; border-radius:8px; border:1px solid #e6e9ef; box-sizing:border-box; font-size:14px; }
+    .actions{ margin-top:18px; display:flex; gap:10px; align-items:center; }
+    button.primary{ background:var(--accent); color:white; border:none; padding:10px 14px; border-radius:8px; cursor:pointer; font-weight:600; width:100%; }
+    .muted{ color:var(--muted); font-size:13px; margin-top:10px; text-align:center; }
+    .error{ color:var(--danger); margin-top:8px; font-size:13px; display:none; }
+    .show{ display:block; }
+  </style>
+</head>
+<body>
+  <main class="card" role="main" aria-labelledby="title">
+    <h1 id="title">Employee login</h1>
+    <p class="lead">Sign in to access the employee dashboard.</p>
+
+    <!-- POSTs to /employee/login, handled by LoginController -->
+    <form method="post" action="/employee/login" novalidate>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" required placeholder="you@bank.com"/>
+
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" required placeholder="Your password"/>
+
+      <div class="actions">
+        <button class="primary" type="submit">Sign in</button>
+      </div>
+
+      <div class="muted">Don't share your password.</div>
+    </form>
+  </main>
+  <script>
+    const form = document.querySelector('form');
+    const emailEl = document.getElementById('email');
+    const passwordEl = document.getElementById('password');
+    const submitBtn = document.querySelector('button[type="submit"]');
+    const serverMsg = document.createElement('div');
+    serverMsg.className = 'error';
+    serverMsg.id = 'serverMsg';
+    form.appendChild(serverMsg);
+
+    form.addEventListener('submit', async function(e){
+      e.preventDefault();
+      serverMsg.textContent = '';
+      serverMsg.style.display = 'none';
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Signing in...';
+
+      const email = emailEl.value.trim();
+      const password = passwordEl.value;
+
+      if (!email || !password) {
+        serverMsg.style.display = 'block';
+        serverMsg.style.color = 'var(--danger)';
+        serverMsg.textContent = 'Please enter email and password';
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Sign in';
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/Employee/employee_login', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ email: email, password: password })
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+
+          // If backend returns user object
+          if (data && (data.id || data.userId)) {
+            const uid = data.id || data.userId;
+            localStorage.setItem('lms_employeeId', String(uid));
+            localStorage.setItem('lms_employee', JSON.stringify(data));
+            serverMsg.style.display = 'block';
+            serverMsg.style.color = 'green';
+            serverMsg.textContent = 'Signed in successful — redirecting to dashboard...';
+            setTimeout(() => {
+              window.location.href = '/employee_dashboard.html';
+            }, 500);
+            return;
+          }
+
+          serverMsg.style.display = 'block';
+          serverMsg.style.color = 'var(--danger)';
+          serverMsg.textContent = 'Invalid response from server.';
+        } else {
+          const err = await res.json().catch(()=>null);
+          serverMsg.style.display = 'block';
+          serverMsg.style.color = 'var(--danger)';
+          serverMsg.textContent = err && err.message ? `Error: ${err.message}` : 'Invalid credentials.';
+        }
+
+      } catch (err) {
+        console.error(err);
+        serverMsg.style.display = 'block';
+        serverMsg.style.color = 'var(--danger)';
+        serverMsg.textContent = 'Network error — could not reach server.';
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Sign in';
+      }
+    });
+
+  </script>
+</body>
+</html>
